@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -57,10 +58,8 @@ func resolve(rel string) (string, error) {
 	// every read, write, and edit passes through — so direct access matches what
 	// listings and search already exclude, and a write can't reach into the
 	// vault's own .git and corrupt it.
-	for _, part := range strings.Split(relToRoot, string(filepath.Separator)) {
-		if part != "." && strings.HasPrefix(part, ".") {
-			return "", fmt.Errorf("hidden path is not served: %q", rel)
-		}
+	if isHiddenPath(relToRoot) {
+		return "", fmt.Errorf("hidden path is not served: %q", rel)
 	}
 	return abs, nil
 }
@@ -86,4 +85,14 @@ func looksBinary(b []byte) bool {
 // (filepath.SkipDir), not just skipped as one entry.
 func isHidden(name string) bool {
 	return strings.HasPrefix(name, ".")
+}
+
+// isHiddenPath reports whether any component of a clean path relative to root
+// is hidden: a file inside a hidden directory is hidden too. "." is the root
+// itself, which is not.
+func isHiddenPath(rel string) bool {
+	if rel == "." {
+		return false
+	}
+	return slices.ContainsFunc(strings.Split(rel, string(filepath.Separator)), isHidden)
 }
