@@ -111,7 +111,7 @@ func TestDiffAndFileAt(t *testing.T) {
 	if f.Content != "one\n" {
 		t.Fatalf("file_at = %q", f.Content)
 	}
-	if text := resultText(res); text != "     1\tone\n" {
+	if text := resultText(res); text != "one\n" {
 		t.Fatalf("file_at text = %q", text)
 	}
 }

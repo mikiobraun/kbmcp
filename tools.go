@@ -180,17 +180,36 @@ func ListFiles(ctx context.Context, req *mcp.CallToolRequest, in ListInput) (*mc
 
 // ---- read_lines ----
 
-// showLineNumbers reads the read tools' show_line_numbers flag. It is a pointer
-// because the default is on: a plain bool could not tell "left out" from false.
-func showLineNumbers(flag *bool) bool {
-	return flag == nil || *flag
+// lineNumbersDefault is what the read tools do when a call leaves out
+// show_line_numbers. main sets it once from -line-numbers, before newServer,
+// because the tool descriptions state it.
+var lineNumbersDefault = false
+
+// showLineNumbers reads the read tools' show_line_numbers argument. It is a
+// pointer because the default depends on -line-numbers: a plain bool could not
+// tell "left out" from false.
+func showLineNumbers(arg *bool) bool {
+	if arg == nil {
+		return lineNumbersDefault
+	}
+	return *arg
+}
+
+// lineNumbersDoc is the part of the read tools' descriptions about numbering.
+// It names the default this server runs with, so an agent does not have to
+// make a call to find out.
+func lineNumbersDoc() string {
+	if lineNumbersDefault {
+		return "Each line of the text result is prefixed with its line number and a tab, like cat -n; pass show_line_numbers=false to turn that off. The prefix is not part of the file."
+	}
+	return "Pass show_line_numbers=true to prefix each line of the text result with its line number and a tab, like cat -n. The prefix is not part of the file."
 }
 
 // numberLines renders content the way cat -n does — the line number
 // right-aligned in six columns, a tab, then the line — starting at first. The
 // numbers go only into the text result an agent reads: they let it cite a line
 // and line its reading up with read_outline's ranges and read_lines. The typed
-// content stays the raw file, so a program can write it back or hash it, and
+// content never has them, so a program does not have to strip a prefix, and
 // the write tools' descriptions tell an agent the prefix is not part of the
 // file.
 func numberLines(content string, first int) string {
@@ -208,7 +227,7 @@ type ReadLinesInput struct {
 	Path            string `json:"path" jsonschema:"file to read, relative to root"`
 	Start           int    `json:"start,omitempty" jsonschema:"first line to read, 1-based inclusive (default 1)"`
 	End             int    `json:"end,omitempty" jsonschema:"last line to read, 1-based inclusive; 0 or less means to end of file"`
-	ShowLineNumbers *bool  `json:"show_line_numbers,omitempty" jsonschema:"prefix each line of the text result with its line number and a tab (default true); the structured content is always the raw lines"`
+	ShowLineNumbers *bool  `json:"show_line_numbers,omitempty" jsonschema:"whether to prefix each line of the text result with its line number and a tab; the tool description gives the default. The structured content never has the prefix"`
 }
 
 type ReadLinesOutput struct {
@@ -287,7 +306,7 @@ const maxReadPaths = maxListMax
 type ReadFileInput struct {
 	Paths           []string `json:"paths" jsonschema:"files to read in full, relative to root; the output has one entry per path, in this order"`
 	Cap             int      `json:"cap,omitempty" jsonschema:"maximum bytes returned per file (default and maximum 1 MiB); a longer file comes back with truncated=true"`
-	ShowLineNumbers *bool    `json:"show_line_numbers,omitempty" jsonschema:"prefix each line of the text result with its line number and a tab (default true); the structured content is always the raw file"`
+	ShowLineNumbers *bool    `json:"show_line_numbers,omitempty" jsonschema:"whether to prefix each line of the text result with its line number and a tab; the tool description gives the default. The structured content never has the prefix"`
 }
 
 type FileEntry struct {

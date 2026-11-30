@@ -182,7 +182,7 @@ func Diff(ctx context.Context, req *mcp.CallToolRequest, in DiffInput) (*mcp.Cal
 type FileAtInput struct {
 	Path            string `json:"path" jsonschema:"file to read, relative to root"`
 	Ref             string `json:"ref" jsonschema:"commit ref to read the file at, e.g. a hash from history or HEAD~1"`
-	ShowLineNumbers *bool  `json:"show_line_numbers,omitempty" jsonschema:"prefix each line of the text result with its line number and a tab (default true); the structured content is always the raw file"`
+	ShowLineNumbers *bool  `json:"show_line_numbers,omitempty" jsonschema:"whether to prefix each line of the text result with its line number and a tab; the tool description gives the default. The structured content never has the prefix"`
 }
 
 type FileAtOutput struct {
