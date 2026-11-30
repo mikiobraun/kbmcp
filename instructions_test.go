@@ -17,7 +17,7 @@ func connectProbe(t *testing.T, instructions string) *mcp.ClientSession {
 
 	ctx := context.Background()
 	serverT, clientT := mcp.NewInMemoryTransports()
-	ss, err := newServer(instructions).Connect(ctx, serverT, nil)
+	ss, err := newServer(instructions, fixedScopes(nil)).Connect(ctx, serverT, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
