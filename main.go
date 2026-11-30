@@ -107,7 +107,7 @@ func newServer(instructions string, scopesOf scopesFunc) *mcp.Server {
 	// the nil check keeps that ordering from being load-bearing.
 	var nudgeToolList func()
 
-	server := mcp.NewServer(&mcp.Implementation{Name: "kbmcp", Version: "0.1.0"},
+	server := mcp.NewServer(&mcp.Implementation{Name: "kbmcp", Version: "0.2.0"},
 		&mcp.ServerOptions{Instructions: instructions})
 	// Logging wraps the scope check, so a refused write is logged as FAILED
 	// with its reason like any other failed call.
