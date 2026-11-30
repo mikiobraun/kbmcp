@@ -66,25 +66,23 @@ waits for one.
 ## Hidden-file filtering lives in two places
 
 `isHidden` (`safe.go`) decides what kbmcp's own walkers skip: `restListDir`, the
-list and read tools, `wikilinks`. Search, find and search_frontmatter don't use
-it — they inherit `rg`'s, `fd`'s and `fmq`'s built-in hidden-file rules, since we
-pass `--no-ignore` but never `--hidden`.
+list and read tools, `wikilinks`, and the matches `search` returns
+(`isHiddenPath`). Find and search_frontmatter don't use it — they inherit `fd`'s
+and `fmq`'s built-in hidden-file rules, since we pass `--no-ignore` but never
+`--hidden`.
 
 The two agree today only because both mean "a leading dot". They are not the same
 implementation, and nothing enforces that they stay in step.
 
 **So:** the moment `isHidden` grows a rule the tools can't express — hiding
-`_drafts/`, a `*.tmp` pattern, a `.kbignore` file — search and find will surface
+`_drafts/`, a `*.tmp` pattern, a `.kbignore` file — find will surface
 paths the file listing hides, and the vault will answer differently depending on
 which door you came through. That is the same failure the `--no-ignore` change
 removed for ignore files.
 
-**Fix when it happens:** post-filter `searchCore`'s matches and `findCore`'s
-paths through `isHidden`, applied to *every path component* rather than the
-basename — a file inside a hidden directory is hidden, which is currently `rg`
-and `fd`'s doing, and the easy part to get wrong when replicating it. Better
-still, make `isHidden` the only implementation and post-filter from the start,
-rather than keeping two rules that must be kept identical by hand.
+**Fix when it happens:** post-filter `findCore`'s paths through `isHiddenPath`,
+as `searchCore` does. It looks at *every path component*, not the basename — a
+file inside a hidden directory is hidden.
 
 fmq cannot be post-filtered: its facets and denominators are computed over the
 whole scan, so dropping paths afterwards leaves them counting files the listing

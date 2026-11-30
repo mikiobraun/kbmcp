@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -219,6 +220,56 @@ func TestSearchHidesDotfiles(t *testing.T) {
 	}
 	if len(out.Matches) != 1 || out.Matches[0].Path != "note.md" {
 		t.Errorf("search should only match the visible note, got %v", paths(out.Matches))
+	}
+}
+
+// A glob that names hidden paths makes ripgrep read them; none may come back,
+// nor take up room in max_results.
+func TestSearchGlobHidesDotfiles(t *testing.T) {
+	requireRg(t)
+	ctx := searchVault(t, map[string]string{
+		"note.md":           "secret\n",
+		"config":            "secret\n",
+		"sub/config":        "secret\n",
+		".env":              "secret\nsecret\n",
+		".git/config":       "secret\n",
+		"sub/.hidden.md":    "secret\n",
+		"sub/.dir/deep.md":  "secret\n",
+		".bad\xff/note.md":  "secret\n", // rg reports a non-UTF-8 path in another field
+		"sub/.bad\xff.md":   "secret\n",
+		".dir/.inner/x.txt": "secret\n",
+	})
+	for glob, want := range map[string]string{
+		".env":                "",
+		".*":                  "",
+		"**/.*":               "",
+		".git/**":             "",
+		"{.git,config}":       "config sub/config",
+		"{.*,*.md}":           "note.md",
+		"{.*,*}":              "config note.md sub/config",
+		"*":                   "config note.md sub/config",
+		"!*.md":               "config sub/config",
+		"!.env":               "config note.md sub/config",
+		"{.dir,.inner,x.txt}": "",
+	} {
+		_, out, err := Search(ctx, nil, SearchInput{Substring: "secret", Glob: glob, MaxResults: 50})
+		if err != nil {
+			t.Errorf("glob %q: %v", glob, err)
+			continue
+		}
+		got := paths(out.Matches)
+		sort.Strings(got)
+		if strings.Join(got, " ") != want {
+			t.Errorf("glob %q: got %q, want %q", glob, got, want)
+		}
+	}
+
+	_, out, err := Search(ctx, nil, SearchInput{Substring: "secret", Glob: ".env", MaxResults: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Matches) != 0 || out.Truncated {
+		t.Errorf("hidden matches counted: %v truncated=%v", out.Matches, out.Truncated)
 	}
 }
 

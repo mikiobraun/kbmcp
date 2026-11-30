@@ -154,8 +154,8 @@ listing shows those files either way, so skipping them here would make the vault
 answer differently depending on which door you came through.
 
 That leaves exactly one rule about what is invisible — a leading dot — which
-`rg`, `fd` and `fmq` apply themselves, and `isHidden` applies to every path kbmcp
-walks on its own.
+`fd` and `fmq` apply themselves, and `isHidden` applies to every path kbmcp walks
+on its own and to every match `rg` returns. A `glob` does not change it.
 
 ## Restarts and stale tool lists
 

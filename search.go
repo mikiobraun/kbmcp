@@ -6,7 +6,9 @@ package main
 //
 // ripgrep is used deliberately: it is fast, its regex engine is linear-time (no
 // catastrophic backtracking on a hostile pattern), and it skips hidden files and
-// .git by default — matching the vault's own dotfile filtering for free.
+// .git by default. That default is only an optimisation: a --glob that matches a
+// hidden path, even a bare "*", overrides it. What keeps hidden files out of the
+// results is the isHiddenPath filter on every match.
 //
 // Ignore files are the exception we opt out of (--no-ignore): whether a path is
 // gitignored, or listed in an .ignore, is not the decision about whether it is
@@ -65,11 +67,15 @@ const (
 	maxSearchMax     = 1000
 )
 
-// rgEvent is the subset of ripgrep's --json event stream we consume.
+// rgEvent is the subset of ripgrep's --json event stream we consume. A path
+// that is not valid UTF-8 comes as (base64) Bytes, with Text empty.
 type rgEvent struct {
 	Type string `json:"type"`
 	Data struct {
-		Path       struct{ Text string } `json:"path"`
+		Path struct {
+			Text  string
+			Bytes []byte
+		} `json:"path"`
 		Lines      struct{ Text string } `json:"lines"`
 		LineNumber int                   `json:"line_number"`
 	} `json:"data"`
@@ -141,7 +147,7 @@ func searchCore(ctx context.Context, in SearchInput) (SearchOutput, error) {
 	}
 
 	// --no-ignore: honour no ignore file at all (see the file header). It does
-	// not imply --hidden, so dotfiles and .git stay out on ripgrep's own rule.
+	// not imply --hidden.
 	args := []string{"--json", "--line-number", "--no-ignore"}
 	if hasSub {
 		args = append(args, "--fixed-strings")
@@ -152,7 +158,9 @@ func searchCore(ctx context.Context, in SearchInput) (SearchOutput, error) {
 		args = append(args, "--smart-case")
 	}
 	if g := strings.TrimSpace(in.Glob); g != "" {
-		args = append(args, "--glob", g)
+		// The last matching glob wins, so the exclusion keeps ripgrep from
+		// reading the hidden files that g matches.
+		args = append(args, "--glob", g, "--glob", "!.*")
 	}
 	// Confine ripgrep to the scope by running from root and passing the scope as
 	// a relative path, so match paths come back relative to root. "." is root.
@@ -181,10 +189,18 @@ func searchCore(ctx context.Context, in SearchInput) (SearchOutput, error) {
 		if json.Unmarshal(sc.Bytes(), &ev) != nil || ev.Type != "match" {
 			continue
 		}
+		path := ev.Data.Path.Text
+		if path == "" {
+			path = string(ev.Data.Path.Bytes)
+		}
+		// When scoped to root we pass "." to rg, which prefixes paths with
+		// "./"; strip it so paths read relative to root like everywhere else.
+		path = strings.TrimPrefix(path, "./")
+		if isHiddenPath(path) {
+			continue
+		}
 		out.Matches = append(out.Matches, Match{
-			// When scoped to root we pass "." to rg, which prefixes paths with
-			// "./"; strip it so paths read relative to root like everywhere else.
-			Path: strings.TrimPrefix(ev.Data.Path.Text, "./"),
+			Path: path,
 			Line: ev.Data.LineNumber,
 			Text: strings.TrimRight(ev.Data.Lines.Text, "\r\n"),
 		})
